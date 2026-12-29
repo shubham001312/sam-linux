@@ -1,0 +1,22 @@
+// The chat of a room, as on the phone (music/RoomChat.kt): a double press loves a message, emoji beside the line, one to three emoji alone stand big.
+const EMOJI=['❤️','😂','😍','🥺','🔥','🎶','😘','👏','😭','🤗','💃','🕺','😴','🙈','👍','🙏','✨','🌙','☕','🫶','😅','🤔','😎','💔','🥰','😊','😁','🤣','😉','😜','🤩','🥳','😌','😢','😡','😱','🤯','🫠','🙄','😇','🤭','😏','👌','🤝','💪','👋','🤘','🎧','🎵','🎤','🎸','🎉','💯','🌸','🌹','🌈','⭐','☀️','🌧️','🍕','🍫','🍿','🐱','🐶']
+const Emo={open:false}
+/** One to three emoji and nothing else. Counted as one sees them: a family or a flag is one. */
+const pieces=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter():null
+const onlyEmoji=t=>{if(!t||t.length>48||/[\p{L}\p{N}]/u.test(t.replace(/[0-9#*]\ufe0f?\u20e3/gu,'')))return false;const l=(pieces?[...pieces.segment(t)].map(x=>x.segment):[...t]).filter(x=>x.trim());return l.length>0&&l.length<4&&l.every(x=>/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(x))}
+/** Another writer, or five minutes later: a new group begins. */
+const apart9=(a,b)=>!a||!b||a.mine!==b.mine||a.by!==b.by||(b.at||0)-(a.at||0)>3e5
+const at9=t=>t?new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):''
+const msg1=(m,k,l)=>{const head=apart9(l[k-1],m),tail=apart9(m,l[k+1]),big=onlyEmoji(m.text),n=m.hearts||(m.loved?1:0);return `<div class="ms${m.mine?' me_':''}${big?' big9e':''}${head?' lead9':''}${tail?' tail':''}${n?' hs':''}" data-k="m${esc(m.id)}" data-msg="${esc(m.id)}">${m.mine||mates().length<2||!head?'':`<small>${esc(m.by)}</small>`}<span>${esc(m.text)}</span><button class="lm${n?' on':''}" data-a="lovemsg:${esc(m.id)}" aria-label="Love this message" aria-pressed="${!!m.loved}">${ico(n?'HeartFull':'Heart',13)}${n>1?`<b>${n}</b>`:''}</button><time>${at9(m.at)}</time></div>`}
+const loveTip=()=>localStorage.sam2lovetip||!S.room.msgs.some(m=>!m.mine)?'':'<p class="lt" data-k="lt">Double click a message to love it.</p>'
+const msgs=()=>{const l=S.room.msgs;return l.map(msg1).join('')+loveTip()||quiet()}
+/** The line to write on. With an empty line an emoji goes out at once, otherwise it goes into the text. */
+const sayForm=hint=>{const no=mates().length?'':'disabled';return `<form class="say2" data-f="say"><div class="emo" ${Emo.open&&!no?'':'hidden'}><div>${EMOJI.map(e=>`<button type="button" data-a="emo:${e}" aria-label="Send ${e}">${e}</button>`).join('')}</div></div><span class="sayl"><input class="inp" name="m" autocomplete="off" maxlength="500" placeholder="${hint}" aria-label="Message" ${no}><button type="button" class="ib emk" data-a="emos" aria-label="Emoji" title="Emoji" aria-expanded="${Emo.open}" ${no}>${ico('Smile',21)}</button></span><button class="cir" aria-label="Send" ${no}>${ico('Arrow',20)}</button></form>`}
+const talkAct={roomstay(){part3({do:'stay'});if($('.veil:not(.bye) .empty9'))shutDlg()},
+opentalk(){if(!S.room)return;if(S.mini)A.unmini();if(S.full&&denOn()){if(Big.tab!=='room')A.tab('room')}else{shutFull();if(S.path!=='duet')go('duet')}setTimeout(()=>$$('.say2 .inp').find(i=>i.offsetParent&&!i.disabled)?.focus(),260)},
+emos(_,e){Emo.open=!Emo.open;const low=$$('#msgs,#msgs2').filter(m=>m.scrollTop+m.clientHeight>m.scrollHeight-60);for(const f of $$('.say2')){const t=$('.emo',f);t.hidden=!Emo.open;$('.emk',f).setAttribute('aria-expanded',Emo.open);if(Emo.open&&!calm&&t.offsetParent)$$('button',t).slice(0,40).forEach((b,i)=>b.animate([{opacity:0,transform:'translateY(9px) scale(.7)'},{opacity:1,transform:'none'}],{duration:190,delay:(i%8)*13+(i>>3)*20,easing:FOSI,fill:'backwards'}))}for(const m of low)m.scrollTop=1e6},
+emo(x,e){const i=$('.inp',e.closest('form'));if(!i.value.trim()){A.sayit(x);if(!calm)e.animate([{transform:'none'},{transform:'scale(1.45) translateY(-5px)',offset:.4},{transform:'none'}],{duration:300,easing:FOSI});return}const a=i.selectionStart??i.value.length,b=i.selectionEnd??a;i.setRangeText(x,a,b,'end');i.focus()},
+lovemsg(id){const m=S.room?.msgs.find(m=>m.id===id);if(!m)return;const on=!m.heart,n=Math.max(0,(m.hearts||(m.loved?1:0))+(on?1:-1));m.heart=on;m.hearts=n;m.loved=n>0;part3({do:'love',id});if(!localStorage.sam2lovetip)localStorage.sam2lovetip=1;drawMsgs();if(on)lovePop(id)}}
+// A double press, by mouse or finger, anywhere on the message. The word under it is not marked by it; pulling over the words still marks them.
+document.addEventListener('mousedown',e=>{if(e.detail>1&&e.target.closest?.('.ms'))e.preventDefault()})
+document.addEventListener('dblclick',e=>{const b=e.target.closest?.('.ms');if(b&&!e.target.closest('.lm'))A.lovemsg(b.dataset.msg)})

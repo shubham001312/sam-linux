@@ -1,0 +1,377 @@
+#!/usr/bin/python3 -I
+"""SAM for Linux: the window around the screens in ui/.
+Run it without building: /usr/bin/python3 -I apps/linux/src/sam-music"""
+import base64, importlib, json, mimetypes, os, sys, threading, time, traceback
+from pathlib import Path
+
+ID = "in.imutechz.sam"
+HERE = Path(os.path.realpath(__file__)).parent
+OWN = HERE.parent / "share" / "sam-music"  # installed: the screens in ui/ and the parts beside them
+RAW = not OWN.is_dir()  # started from the source folder: the same files, as they lie there
+if RAW:
+    OWN = HERE
+sys.path.append(str(OWN))
+import outside
+import ready
+SIMPLE = ready.graphics()
+try:
+    import gi
+    gi.require_version("Gtk", "3.0"); gi.require_version("Gdk", "3.0"); gi.require_version("WebKit2", "4.1")
+    from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, WebKit2
+except (ImportError, ValueError) as e:  # a part of the system is missing
+    sys.exit(ready.first_aid(str(e)))
+UI = HERE.parent / "ui" if RAW else OWN / "ui"
+PARTS = ("engine", "spotify", "catalogue", "account", "rooms", "desk", "update", "report")  # OWN/<name>.py with a class <Name>(tell); a part that is missing or broken never stops the window
+PLAIN = SIMPLE or not any(Path("/dev/dri").glob("renderD*"))  # no graphics chip: a remote or virtual computer
+GPU = "-".join(sorted({os.path.basename(os.path.realpath(d)) for d in Path("/sys/class/drm").glob("card*/device/driver")}))  # which graphics chip: another one is measured anew
+START = "sam://app/index.html?app=linux&gpu=" + GPU + ("" if os.environ.get("WEBKIT_DISABLE_DMABUF_RENDERER", "0") != "0" else "-on") + ("&soft=1" if PLAIN else "")
+EDGE = 8  # pixels at the rim of the window that resize it
+SMALL = (320, 500)
+
+
+class Line:
+    """The engine works on a thread of its own. It may wait for the internet or for the sound system, and while it did so on the
+    window's thread no press of a key and no move of the mouse came through. What is overtaken by something newer is left out."""
+    SONG = ("play", "pause", "resume", "seek", "next")
+
+    def __init__(self, part):
+        self.part, self.tell, self.READY = part, part.tell, getattr(part, "READY", True)
+        self.wait, self.bell = [], threading.Condition()
+        self.worker = threading.Thread(target=self.work, daemon=True)
+        self.worker.start()
+
+    def do(self, what):
+        do, name = what.get("do"), what.get("name")
+        old = self.SONG if do == "play" else ("pause", "resume") if do in ("pause", "resume") else (do,) if do in ("seek", "volume", "next", "set") else ()
+        with self.bell:
+            self.wait = [w for w in self.wait if w.get("do") not in old or do == "set" and w.get("name") != name] + [what]
+            self.bell.notify()
+
+    def work(self):
+        while True:
+            with self.bell:
+                while not self.wait:
+                    self.bell.wait()
+                what = self.wait.pop(0)
+            if what.get("do") == "bye":
+                return
+            try:
+                self.part.do(what)
+            except Exception:
+                traceback.print_exc()
+
+    def close(self):
+        self.do({"do": "bye"})
+        self.worker.join(2)
+        self.part.close()
+
+
+class Apart:
+    """A part that may wait for a browser or the internet inside do(): every command gets a thread of its own, the window never waits."""
+    def __init__(self, part):
+        self.part, self.tell, self.READY = part, part.tell, getattr(part, "READY", True)
+
+    def do(self, what):
+        threading.Thread(target=self.part.do, args=(what,), daemon=True).start()
+
+    def close(self):
+        self.part.close()
+
+
+class Sam(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id=ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
+        self.window = None
+
+    def do_activate(self):
+        if self.window:
+            self.window.show()
+            return self.window.present()
+        screen = Gdk.Screen.get_default()
+        if screen.get_resolution() <= 0:  # a screen that gives no text size would draw everything at zero
+            screen.set_resolution(96)
+        data = Path(GLib.get_user_data_dir()) / "sam-music"
+        store = WebKit2.WebsiteDataManager(base_data_directory=str(data), base_cache_directory=str(Path(GLib.get_user_cache_dir()) / "sam-music"))
+        context = WebKit2.WebContext.new_with_website_data_manager(store)
+        context.register_uri_scheme("sam", self.serve)
+        context.get_security_manager().register_uri_scheme_as_secure("sam")
+        hands = WebKit2.UserContentManager()
+        hands.register_script_message_handler("sam")
+        hands.connect("script-message-received::sam", self.told)
+        self.view = WebKit2.WebView(web_context=context, user_content_manager=hands)
+        settings = self.view.get_settings()
+        settings.set_enable_developer_extras(False)
+        settings.set_enable_smooth_scrolling(True)
+        if SIMPLE:
+            settings.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+        self.view.connect("decide-policy", self.stay)
+        self.view.connect("web-process-terminated", self.again)
+        self.view.connect("button-press-event", self.pressed)
+        self.view.connect("motion-notify-event", self.moved)
+        self.window = Gtk.ApplicationWindow(application=self, title="SAM")
+        # An empty title bar: SAM draws its own, but the window keeps the system's shadow and the rim outside it, where every
+        # program is pulled larger and smaller, with the right arrows under the mouse.
+        self.window.set_titlebar(Gtk.Box(visible=False, no_show_all=True))
+        look = Gtk.CssProvider()
+        look.load_from_data(b"window.sam decoration{margin:12px;border:none;border-radius:0;box-shadow:0 3px 11px 1px rgba(0,0,0,.42)}window.sam.maximized decoration,window.sam.fullscreen decoration{margin:0;box-shadow:none}")
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), look, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.window.get_style_context().add_class("sam")
+        self.window.set_icon_name(ID)
+        self.window.set_default_size(1280, 800)
+        self.view.set_size_request(240, 150)
+        self.window.connect("window-state-event", self.state)
+        self.window.connect("delete-event", self.leave)
+        self.window.connect("notify::is-active", self.front)
+        self.window.add(self.view)
+        self.parts = {name: part for name in PARTS if (part := self.part(name))}
+        self.press = None
+        self.full = self.wide = False
+        self.view.load_uri(START)
+        self.window.show_all()
+        self.alive = False
+        GLib.timeout_add_seconds(25, lambda: self.alive or self.simpler())
+
+    def serve(self, request):
+        name = request.get_path().lstrip("/") or "index.html"
+        file = (UI / name).resolve()
+        if UI.resolve() not in file.parents or not file.is_file():
+            return request.finish_error(GLib.Error.new_literal(Gio.io_error_quark(), "Not here", Gio.IOErrorEnum.NOT_FOUND))
+        body = file.read_bytes()
+        if RAW and name == "style.css":
+            body += (HERE / "shell.css").read_bytes()
+        if RAW and name == "act.js":
+            body += b"\n" + (HERE / "shell.js").read_bytes()
+        kind = {"woff": "font/woff", "ttf": "font/ttf", "js": "text/javascript"}.get(file.suffix[1:]) or mimetypes.guess_type(file.name)[0]
+        request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(body)), len(body), kind)
+
+    def stay(self, view, decision, kind):
+        """The window only ever shows SAM's own pages."""
+        if kind == WebKit2.PolicyDecisionType.RESPONSE:
+            return False
+        if decision.get_navigation_action().get_request().get_uri().startswith("sam://app/"):
+            return False
+        decision.ignore()
+        return True
+
+    def js(self, line):
+        """Says something to the page. Older systems know it under another name."""
+        if hasattr(self.view, "evaluate_javascript"):
+            self.view.evaluate_javascript(line, -1, None, None, None, None)
+        else:
+            self.view.run_javascript(line, None, None, None)
+
+    def again(self, view, why):
+        """The page stopped: open it again. Three times within a minute: the graphics driver, so draw in the simple way from now on."""
+        now = time.monotonic()
+        self.stops = [t for t in getattr(self, "stops", []) if now - t < 60] + [now]
+        if len(self.stops) < 3:
+            view.load_uri(START)
+        else:
+            self.simpler()
+
+    def simpler(self):
+        """The page doesn't come. Once with the simple drawing, and if that is on already say so instead of an empty window."""
+        if not SIMPLE:
+            ready.simple(True)
+            for part in self.parts.values():
+                try:
+                    part.close()
+                except Exception:
+                    traceback.print_exc()
+            ready.again()
+        ready.show("SAM’s window can’t be drawn on this computer right now. Update the system, start the computer again, then open SAM.", ready.command("window"))
+        self.quit()
+
+    def edge(self, event):
+        if self.full or self.wide:
+            return None
+        w, h = self.window.get_size()
+        x, y = event.x, event.y
+        side = "WEST" if x < EDGE else "EAST" if x > w - EDGE else ""
+        top = "NORTH" if y < EDGE else "SOUTH" if y > h - EDGE else ""
+        name = "_".join(filter(None, (top, side)))
+        return getattr(Gdk.WindowEdge, name) if name else None
+
+    def pressed(self, view, event):
+        self.press = (event.button, int(event.x_root), int(event.y_root), event.time)
+        edge = self.edge(event)
+        if event.button == 1 and edge is not None and event.type == Gdk.EventType.BUTTON_PRESS:
+            self.window.begin_resize_drag(edge, *self.press)
+            return True
+        return False
+
+    def moved(self, view, event):
+        edge = self.edge(event)
+        names = {"NORTH": "n", "SOUTH": "s", "EAST": "e", "WEST": "w", "NORTH_WEST": "nw", "NORTH_EAST": "ne", "SOUTH_WEST": "sw", "SOUTH_EAST": "se"}
+        if edge is None:
+            if getattr(self, "arrow", False):  # back from the rim: the page chooses the pointer again
+                self.arrow = False
+                view.get_window().set_cursor(None)
+            return False
+        self.arrow = True
+        key = next(v for k, v in names.items() if getattr(Gdk.WindowEdge, k) == edge)
+        view.get_window().set_cursor(Gdk.Cursor.new_from_name(self.window.get_display(), key + "-resize"))
+        return True
+
+    def part(self, name):
+        """One of PARTS. What it tells goes to the page as window.samEngine({...}) or window.samSpotify({...}), from any thread."""
+        def tell(what):
+            line = f"window.sam{name.title()}&&sam{name.title()}({json.dumps(what)})"
+            GLib.idle_add(lambda: self.js(line) and False)
+        try:
+            if not any((OWN / f"{name}{end}").is_file() for end in (".py", ".abi3.so")):
+                return None
+            part = getattr(importlib.import_module(name), name.title())(tell)
+            return Line(part) if name == "engine" else Apart(part) if name == "spotify" else part
+        except Exception:
+            traceback.print_exc()
+
+    def pass_on(self, name, what):
+        part = self.parts.get(name)
+        if not part or not getattr(part, "READY", True):
+            return
+        try:
+            part.tell({"is": "here"}) if what.get("do") == "hello" else None
+            part.do(what)
+        except Exception:
+            traceback.print_exc()
+
+    def do_shutdown(self):
+        for part in getattr(self, "parts", {}).values():
+            try:
+                part.close()
+            except Exception:
+                traceback.print_exc()
+        Gtk.Application.do_shutdown(self)
+
+    def told(self, hands, result):
+        what = result.get_js_value().to_string()
+        w = self.window
+        if not self.alive:
+            self.alive = True
+            GLib.timeout_add_seconds(3, self.look_at_sound)
+            self.look_at_disk()
+            GLib.timeout_add_seconds(900, self.look_at_disk)
+        kind, _, rest = what.partition(":")
+        if kind in PARTS:
+            self.pass_on(kind, json.loads(rest))
+        elif kind == "zoom":
+            self.view.set_zoom_level(min(1.5, max(1, float(rest))))
+        elif kind == "web" and rest in ("", "terms", "privacy"):
+            Gtk.show_uri_on_window(w, "https://sam.imutechz.in/" + rest, Gdk.CURRENT_TIME)
+        elif kind == "send" and outside.address(rest):
+            Gtk.show_uri_on_window(w, outside.address(rest), Gdk.CURRENT_TIME)
+        elif what == "fix":  # the person wants the missing sound parts
+            threading.Thread(target=self.mend, daemon=True).start()
+        elif what == "anew":
+            self.anew = True
+            self.quit()
+        elif kind == "boot":
+            self.boot(rest == "1")
+        elif kind == "save":
+            self.save(json.loads(rest))
+        elif kind == "copypic":
+            self.copy(rest)
+        elif kind == "copytext":
+            Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(rest, -1)
+        elif what == "drag" and self.press:
+            w.begin_move_drag(*self.press)
+        elif what == "min":
+            w.iconify()
+        elif what == "max":
+            w.unfullscreen() if self.full else w.unmaximize() if self.wide else w.maximize()
+        elif what == "full":
+            w.unfullscreen() if self.full else w.fullscreen()
+        elif what == "close":
+            self.quit()
+        elif what == "hide":  # the song goes on, SAM stands in the tray
+            self.going = False
+            w.hide()
+        elif what == "open":
+            w.show()
+            w.present()
+        elif what == "small":
+            self.before = None if self.wide or self.full else w.get_size()
+            w.unfullscreen(); w.unmaximize(); w.set_keep_above(True)
+            GLib.timeout_add(60, lambda: w.resize(*SMALL))
+        elif what == "big":
+            w.set_keep_above(False)
+            w.resize(*self.before) if self.before else w.maximize()
+
+    def look_at_sound(self):
+        """A sound part is missing on this computer: the page says so and offers to install it."""
+        self.lost = ready.sound()
+        if self.lost:
+            self.js(f"window.samReady&&samReady({json.dumps({'is': 'lost', 'lost': self.lost, 'line': ready.command(*self.lost)})})")
+        return False
+
+    def look_at_disk(self):
+        """A full disk, or one SAM may not write to: the page says so instead of losing things without a word."""
+        why = ready.room(Path(GLib.get_user_data_dir()) / "sam-music")
+        if why and why != getattr(self, "disk", ""):
+            GLib.timeout_add_seconds(4, lambda: self.js(f"window.samReady&&samReady({json.dumps({'is': 'disk', 'why': why})})") and False)
+        self.disk = why
+        return True
+
+    def mend(self):
+        ok = ready.fix(*self.lost)
+        GLib.idle_add(lambda: self.js(f"window.samReady&&samReady({json.dumps({'is': 'fixed', 'ok': ok, 'line': ready.command(*self.lost)})})") and False)
+
+    def boot(self, yes):
+        """Open SAM when the person signs in to the computer: one small file in their own autostart folder."""
+        file = Path(GLib.get_user_config_dir()) / "autostart" / f"{ID}.desktop"
+        if yes:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("[Desktop Entry]\nType=Application\nName=SAM\nExec=sam-music\n")
+        else:
+            file.unlink(missing_ok=True)
+
+    def save(self, what):
+        """A picture or a list from the page. The person chooses where."""
+        ask = Gtk.FileChooserNative.new("Save", self.window, Gtk.FileChooserAction.SAVE, "Save", "Cancel")
+        ask.set_do_overwrite_confirmation(True)
+        ask.set_current_folder(GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES if what["n"].endswith(".png") else GLib.UserDirectory.DIRECTORY_DOCUMENTS) or str(Path.home()))
+        ask.set_current_name(what["n"].replace("/", " "))
+        if ask.run() == Gtk.ResponseType.ACCEPT:
+            try:
+                Path(ask.get_filename()).write_bytes(base64.b64decode(what["data"].partition(",")[2]))
+                name = Path(ask.get_filename()).name
+            except OSError:
+                name = ""
+            self.js(f"samSaved({json.dumps(name)})")
+        ask.destroy()
+
+    def copy(self, data):
+        loader = GdkPixbuf.PixbufLoader()
+        loader.write(base64.b64decode(data.partition(",")[2]))
+        loader.close()
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_image(loader.get_pixbuf())
+
+    def leave(self, window, event):
+        """Closed by the desktop: the page first says what it has not kept yet, then it closes the window itself. A page that hangs is not waited for."""
+        self.js("A.shut()")
+        self.going = True
+        GLib.timeout_add(700, lambda: self.going and self.quit() and False)
+        return True
+
+    def front(self, window, _):
+        """The page has to know whether the person is here: keys pressed in another program are never meant for SAM."""
+        self.js(f"window.samFront&&samFront({json.dumps(window.is_active())})")
+        if self.parts.get("desk"):
+            self.parts["desk"].front(window.is_active())
+
+    def state(self, window, event):
+        s = event.new_window_state
+        self.wide, self.full = bool(s & Gdk.WindowState.MAXIMIZED), bool(s & Gdk.WindowState.FULLSCREEN)
+        self.js(f"window.samWide&&samWide({json.dumps(self.wide or self.full)})")
+        if event.changed_mask & Gdk.WindowState.ICONIFIED:  # put away: nothing has to be drawn
+            self.js(f"window.samAway&&samAway({json.dumps(bool(s & Gdk.WindowState.ICONIFIED))})")
+
+
+if __name__ == "__main__":
+    GLib.set_prgname(ID); GLib.set_application_name("SAM")
+    sam = Sam()
+    code = sam.run(sys.argv[:1])
+    if getattr(sam, "anew", False):
+        ready.again()
+    sys.exit(code)

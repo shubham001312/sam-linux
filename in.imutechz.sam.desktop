@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=SAM
+GenericName=Music player
+Comment=Songs, live radio and lyrics, and a Duet with a friend
+Exec=sam-music
+Icon=in.imutechz.sam
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;song;radio;lyrics;playlist;duet;
+StartupNotify=true
+StartupWMClass=in.imutechz.sam
+Actions=simple;normal;
+
+[Desktop Action simple]
+Name=Open with simple drawing
+Exec=sam-music --simple
+
+[Desktop Action normal]
+Name=Open with normal drawing
+Exec=sam-music --normal
