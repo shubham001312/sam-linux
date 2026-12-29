@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """SAM for Linux: the window around the screens in ui/.
 Run it without building: /usr/bin/python3 -I apps/linux/src/sam-music"""
-import base64, importlib, json, mimetypes, os, sys, threading, time, traceback
+import base64, importlib, json, mimetypes, os, shutil, sys, threading, time, traceback
 from pathlib import Path
 
 ID = "in.imutechz.sam"
@@ -284,7 +284,9 @@ class Sam(Gtk.Application):
             w.unfullscreen() if self.full else w.fullscreen()
         elif what == "close":
             self.quit()
-        elif what == "hide":  # the song goes on, SAM stands in the tray
+        elif what == "wait":  # the page asks the person something first
+            self.going = False
+        elif what == "hide":  # SAM stands in the tray
             self.going = False
             w.hide()
         elif what == "open":
@@ -374,4 +376,9 @@ if __name__ == "__main__":
     code = sam.run(sys.argv[:1])
     if getattr(sam, "anew", False):
         ready.again()
+    # Uninstalled while it was open: what it wrote after the package was gone goes too. All four signs have to agree, never on an update.
+    up = getattr(sam, "parts", {}).get("update")
+    if not RAW and up and up.gone and not (OWN / "version").exists() and not HERE.joinpath("sam-music").exists() and not sys.modules["update"].how():
+        sys.modules["account"].forget()
+        shutil.rmtree(Path(GLib.get_user_cache_dir()) / "sam-music", ignore_errors=True)
     sys.exit(code)

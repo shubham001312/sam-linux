@@ -18,7 +18,7 @@ function soundSync(){const x=cur();if(!Sound.on||!x)return;const w=Sound.was
 const soundStep=d=>Sound.state==='playing'&&Sound.was.nth===S.nth?d:0
 const setTime=t=>{if(typeof t==='number'&&isFinite(t)&&!cur()?.live)S.t=Sound.was.t=Math.max(0,t)}
 const DID={
-here(){Sound.on=true;player();mark()},
+here(){Sound.on=true;player();mark();again8()},
 loading(){Sound.state='loading';player();mark()},
 /** The engine was still loading when the person pressed pause: then it stays quiet, a song never starts by itself. */
 playing(e){const x=cur();if(!x||e.id&&e.id!==x.id)return;setTime(e.at);if(e.length>0&&!x.live)x.s=e.length;Sound.state=S.on?'playing':'paused';if(!S.on&&!(performance.now()-(Sound.said||0)<1000)){Sound.was.on=false;toEngine({do:'pause'})}player();mark()},

@@ -43,6 +43,8 @@ It needs a 64-bit Intel or AMD computer with Ubuntu 22.04, Debian 12, Mint 21 or
 
 **Uninstall:** `sudo apt remove sam-music` or `sudo pacman -R sam-music`
 
+Uninstalling deletes downloaded songs, pictures and the sign-in from the computer. Likes and playlists of an account are back when you sign in again, and a guest’s lists stay on the computer.
+
 This is a beta. Something wrong? In SAM: Settings, Report a problem.
 
 ---
