@@ -35,3 +35,10 @@ notsaved(e){const i=numOf(e.id);delete Sound.busy[i];if(i>=0){loadBad(i);keys1(i
 window.samEngine=e=>DID[e?.is]?.(e)
 function save(l){if(!Sound.on){toast('Downloads come with the player. It isn’t in this build yet.');return 0}const n=l.filter(i=>isSong(i)&&!T[i].live&&!saved(i)&&!(i in Sound.busy));n.forEach(i=>{Sound.busy[i]=0;loadGo(i,0);toEngine({do:'download',song:songFor(i)})});return n.length}
 const unsave=i=>toEngine({do:'remove',song:songFor(i)})
+/** Quicker than the press: when the pointer rests on a cover, or a finger goes down on it, the engine already asks where that song is. It keeps the answer itself, so the press finds it there.
+    Not for what is saved or a guest in a room, never two within 0.6 s, at most forty in five minutes: a pointer that only wanders over a page asks for next to nothing. */
+const Warm={t:0,l:[],had:new Set()}
+function warm(i,now){const x=T[i],n=performance.now(),k=x&&x.id+quality();Warm.l=Warm.l.filter(t=>n-t<3e5);if(!Sound.on||!x||!isSong(i)||x.live||saved(i)||!S.net||amGuest()||S.on&&cur()?.i===i||Warm.had.has(k)||Warm.l.length>39||!now&&n-(Warm.l.at(-1)??-1e3)<600)return;Warm.l.push(n);Warm.had.add(k);setTimeout(()=>Warm.had.delete(k),36e5);toEngine({do:'warm',id:x.id})}
+const warmAt=e=>{const a=e.target.closest?.('[data-a^="play:"],.row[data-song]');return a?[+(a.dataset.song??a.dataset.a.slice(5)),!a.dataset.song]:null}
+addEventListener('pointerover',e=>{clearTimeout(Warm.t);const w=warmAt(e);if(w)Warm.t=setTimeout(warm,w[1]?90:250,w[0])},{passive:true})
+addEventListener('pointerdown',e=>{const w=e.button===0&&!e.target.closest?.('[data-a]:not([data-a^="play:"])')&&warmAt(e);if(w)warm(w[0],true)},{passive:true})

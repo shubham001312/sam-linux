@@ -55,8 +55,10 @@ const ask=what=>Cat.state==='off'?Promise.resolve(null):new Promise(r=>{const n=
 window.samCatalogue=e=>{if(e?.is==='here'){Cat.state='on';(Cat.early||[]).forEach(o=>part2('catalogue',o));Cat.early=[];return}const r=Cat.wait.get(e?.n);if(r){Cat.wait.delete(e.n);r(e.a??null)}}
 /** An answer with numbers in the place of things. */
 function turn(a){const o={...a};for(const k of['items','quick','lists','artists'])if(Array.isArray(a[k]))o[k]=nums(a[k]);if('top' in a)o.top=a.top?add(a.top):-1;if(a.picks)o.picks=a.picks.map(p=>({i:add(p.x),why:p.why||''})).filter(p=>p.i>=0);if(a.sections)o.sections=a.sections.map(s=>({...s,items:nums(s.items)})).filter(s=>s.items.length);return o}
-function got(key,what,fresh=18e5){Cat.used.add(key);let k=Cat.kept.get(key);if(!k)Cat.kept.set(key,k={a:null,at:0,busy:false,bad:false});if(!k.busy&&(k.a?Date.now()-k.at>fresh:!k.bad)){k.busy=true;ask(what).then(a=>{k.busy=false;if(a){k.a=turn(a);k.at=Date.now();k.bad=false;if(ATHOME.test(key))store2(key,a)}else if(k.a)k.at=Date.now()-fresh+9e4;else k.bad=true;if(Cat.used.has(key))redraw()})}return k}
-const again=key=>{const k=Cat.kept.get(key);if(k){k.bad=false;k.at=0}redraw()}
+function got(key,what,fresh=18e5){Cat.used.add(key);let k=Cat.kept.get(key);if(!k)Cat.kept.set(key,k={a:null,at:0,busy:false,bad:false,miss:0});if(!k.busy&&(k.a?Date.now()-k.at>fresh:!k.bad||Date.now()-k.at>3e4))fetch2(key,k,what,fresh);return k}
+/** Nothing came: a page the person still looks at asks again by itself after 2, 5, 15, 30 and 60 seconds, so that a short hole in the internet needs no press. */
+function fetch2(key,k,what,fresh){k.busy=true;ask(what).then(a=>{k.busy=false;if(a){k.a=turn(a);k.at=Date.now();k.bad=false;k.miss=0;if(ATHOME.test(key))store2(key,a)}else if(k.a)k.at=Date.now()-fresh+9e4;else{k.bad=true;k.at=Date.now();k.miss=(k.miss||0)+1;const s=[0,2,5,15,30,60][k.miss];if(s)setTimeout(()=>{if(k.bad&&!k.busy&&S.net&&!document.hidden&&Cat.used.has(key))fetch2(key,k,what,fresh)},s*1e3)}if(Cat.used.has(key))redraw()})}
+const again=key=>{const k=Cat.kept.get(key);if(k){k.bad=false;k.at=0;k.miss=0}redraw()}
 /** The home page of the last time stands at once, the new one comes behind it. */
 let old2={};try{old2=JSON.parse(localStorage.sam2home||'{}');for(const [key,v] of Object.entries(old2))Cat.kept.set(key,{a:turn(v.a),at:v.at,busy:false,bad:false})}catch{}
 const store2=(key,a)=>{old2[key]={a,at:Date.now()};const l=Object.keys(old2);if(l.length>14)delete old2[l[0]];try{localStorage.sam2home=JSON.stringify(old2)}catch{old2={}}}
@@ -128,7 +130,7 @@ const shelf=(t,l,all,c='')=>`<section class="sec" data-k="${esc(t)}">${sh(esc(t)
 /** A shelf that waits for the catalogue: grey shapes first, nothing at all when it has nothing. */
 const asked=(t,k,list,o={})=>{const l=k.a?list(k.a):null;return l?(l.length>(o.least??1)?shelf(t,l.slice(0,o.most||24).map(o.card||card),o.all,o.c):''):k.bad?'':shelf(t,[ghost(8,o.g)],'',o.c)}
 const none=(ic,t,s,key='',a='')=>`<div class="none"><span class="nic">${ico(ic,34)}</span><h2>${t}</h2><p>${s}</p>${key?`<button class="key" data-a="${a}">${key}</button>`:''}</div>`
-const sorry=(key,t='Couldn’t load this')=>S.net?none('Music',t,'The catalogue is busy. Try again in a moment.','Try again','again:'+key):none('Save','No internet','This page opens when you are online again. Your downloads still play.','Open downloads','go:list/downloads')
+const sorry=(key,t='Couldn’t load this')=>S.net?none('Music',t,'The catalogue doesn’t answer. SAM asks again by itself.','Try again','again:'+key):none('Save','No internet','This page opens when you are online again. Your downloads still play.','Open downloads','go:list/downloads')
 const on=(k,d)=>!!(S.sw[k]??d),sw=v=>`<span class="sw${v?' on':''}"><i></i></span>`
 const set=(ic,t,s,a,r='')=>`<button class="set" data-a="${a}">${ico(ic)}<span class="tt"><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${r||ico('Chevron',17)}</button>`
 const flip=(ic,t,s,k,d)=>`<button class="set" role="switch" aria-checked="${on(k,d)}" data-a="sw:${k}:${d?1:0}">${ico(ic)}<span class="tt"><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${sw(on(k,d))}</button>`

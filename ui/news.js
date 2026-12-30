@@ -1,9 +1,9 @@
 // After an update: one card inside SAM that tells what is new. It comes once for each version, and Settings opens it again.
 /** What the person can see that is new: icon, a few words, one sentence. Written anew for every release; build.sh final wants its number here. */
-const NEWS={v:'1.0.3',l:[
- ['Speed','Animations do what you choose','One choice in Settings: Auto, Full, Light or None. Only None stops them.'],
- ['Music','The right words for your song','A new version of an old song has its own words now, and they run along with it.'],
- ['Lock','Easier passwords','Six letters or numbers are enough.']]}
+const NEWS={v:'1.0.4',l:[
+ ['Speed','Songs start sooner','Rest the pointer on a cover for a moment, and the song is almost there when you press.'],
+ ['New','Pages load by themselves','When the internet is gone for a moment, a page asks again without you.'],
+ ['Music','“Try again” works','The key on a page that didn’t load really asks again now.']]}
 /** A hill in the evening, and on it the person's own face with SAM in both ears. */
 class Hill{constructor(c){this.c=c;this.at=0}
  back(W,H,z){const k=W+'/'+H;if(this.k===k)return this.b;this.k=k;const d=Math.min(2,devicePixelRatio||1),c=this.b=document.createElement('canvas');c.width=W*d;c.height=H*d;const g=c.getContext('2d'),[a,b]=SKIES[1],dark=t=>mixed(a,'#0a0918',t),by=seeded(8);g.scale(d,d)

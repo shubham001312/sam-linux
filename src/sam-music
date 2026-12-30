@@ -36,12 +36,14 @@ class Line:
 
     def __init__(self, part):
         self.part, self.tell, self.READY = part, part.tell, getattr(part, "READY", True)
-        self.wait, self.bell = [], threading.Condition()
+        self.wait, self.bell, self.warming = [], threading.Condition(), False
         self.worker = threading.Thread(target=self.work, daemon=True)
         self.worker.start()
 
     def do(self, what):
         do, name = what.get("do"), what.get("name")
+        if do == "warm":
+            return self.warm(str(what.get("id") or ""))
         old = self.SONG if do == "play" else ("pause", "resume") if do in ("pause", "resume") else (do,) if do in ("seek", "volume", "next", "set") else ()
         with self.bell:
             self.wait = [w for w in self.wait if w.get("do") not in old or do == "set" and w.get("name") != name] + [what]
@@ -59,6 +61,22 @@ class Line:
                 self.part.do(what)
             except Exception:
                 traceback.print_exc()
+
+    def warm(self, song):
+        """The pointer rests on a song: the engine's own question where it is, asked before the press. It keeps the answer, and a press in the meantime waits for this
+        question instead of asking a second one. One at a time; what goes wrong is found out again, and told, when the song is really wanted."""
+        ask, have = getattr(self.part, "soon", None), getattr(self.part, "saved", ())
+        if not ask or self.warming or not song or song in have or "://" in song:
+            return
+        self.warming = True
+
+        def go():
+            try:
+                ask(song)
+            except Exception:
+                pass
+            self.warming = False
+        threading.Thread(target=go, daemon=True).start()
 
     def close(self):
         self.do({"do": "bye"})
