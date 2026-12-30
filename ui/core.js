@@ -1,6 +1,6 @@
 // SAM Music for Linux: what is known, what is kept on this computer, and the small parts every page is made of.
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)],esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
-let calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+let calm=false
 IC.Arrow=['l','M12 19V5M6.5 10.5 12 5l5.5 5.5'];IC.New=['l','M20 11A8 8 0 1 0 19 16M20 5v6h-6']
 const ico=(n,s=20)=>{const [k,d,f]=IC[n];return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${k==='s'?`<path d="${d}" fill="currentColor"/>`:`<path d="${d}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`}${f?`<path d="${f}" fill="currentColor"/>`:''}</svg>`}
 const swirl=s=>`<svg viewBox="0 0 100 100" width="${s}" height="${s}" aria-hidden="true"><path d="${SAMD}" fill="currentColor"/></svg>`
