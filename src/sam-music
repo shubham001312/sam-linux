@@ -292,6 +292,9 @@ class Sam(Gtk.Application):
         elif what == "open":
             w.show()
             w.present()
+        elif what == "front":  # the person comes back from the browser without a press on SAM
+            w.present()
+            GLib.timeout_add(300, self.to_front)
         elif what == "small":
             self.before = None if self.wide or self.full else w.get_size()
             w.unfullscreen(); w.unmaximize(); w.set_keep_above(True)
@@ -299,6 +302,17 @@ class Sam(Gtk.Application):
         elif what == "big":
             w.set_keep_above(False)
             w.resize(*self.before) if self.before else w.maximize()
+
+    def to_front(self):
+        """Many desktops only let a program blink that wasn't pressed. A window that opens anew may stand in front."""
+        w = self.window
+        if not w.is_active() and w.get_visible():
+            wide = w.is_maximized()
+            w.hide()
+            if wide:
+                w.maximize()
+            w.show()
+            w.present()
 
     def look_at_sound(self):
         """A sound part is missing on this computer: the page says so and offers to install it."""

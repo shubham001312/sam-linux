@@ -1,10 +1,9 @@
 // After an update: one card inside SAM that tells what is new. It comes once for each version, and Settings opens it again.
 /** What the person can see that is new: icon, a few words, one sentence. Written anew for every release; build.sh final wants its number here. */
-const NEWS={v:'1.0.1',l:[
- ['Close','Closed means closed','Close the window and the music stops. Calls and messages still reach you. Settings can let it play on.'],
- ['Person','Your room asks first','With a room open, SAM asks before you go, so no friend is left alone by accident.'],
- ['Eye','Pages change cleanly','One page at a time, and pictures you have seen stand there at once.'],
- ['Down','Updates always arrive','When our site is away, SAM takes its update from a second place and checks it the same way.']]}
+const NEWS={v:'1.0.2',l:[
+ ['Person','You stay signed in','After your computer starts anew, SAM waits for your keyring instead of signing you out.'],
+ ['Lock','A password of your own','Email accounts sign in with a password now. If you had only codes so far, press “Forgot password?” once.'],
+ ['Mini','Settings fill your window','On a wide screen the cards stand side by side, and find their places by themselves.']]}
 /** A hill in the evening, and on it the person's own face with SAM in both ears. */
 class Hill{constructor(c){this.c=c;this.at=0}
  back(W,H,z){const k=W+'/'+H;if(this.k===k)return this.b;this.k=k;const d=Math.min(2,devicePixelRatio||1),c=this.b=document.createElement('canvas');c.width=W*d;c.height=H*d;const g=c.getContext('2d'),[a,b]=SKIES[1],dark=t=>mixed(a,'#0a0918',t),by=seeded(8);g.scale(d,d)

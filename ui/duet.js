@@ -76,6 +76,6 @@ function two(c,me,friend){const g=pen(c);if(!g)return;const x=c.clientWidth,h=c.
 const faceOf=(c,n,all)=>{const g=pen(c);if(!g)return;const s=c.clientWidth,w=all&&dress(all)[all.indexOf(n)]||dress([n])[0];person(g,s/2,s*.56,s*.36,w,{joy:1},0,0)}
 // ---- all moving pictures of the page
 const scenes=new Set(),scene=(c,o,Kind=Stage)=>{if(!c)return;if(c._s){c._s.o=o;scenes.add(c._s);return c._s}const s=c._s=new Kind(c,o);scenes.add(s);return s}
-const myName=()=>S.user?.name?.trim().split(/\s+/)[0].slice(0,24)||'You',crew=()=>S.room?S.room.who:[],mates=()=>crew().filter(p=>p.id!==S.room.me)
+const myName=()=>(S.user?.first||S.user?.name?.trim().split(/\s+/)[0]||'').slice(0,24)||'You',crew=()=>S.room?S.room.who:[],mates=()=>crew().filter(p=>p.id!==S.room.me)
 /** The picture of the room, for the big and the small drawing. The other one shown is the host, or the first friend. */
 function pose(){const r=S.room,all=crew(),m=mates(),d=dress(all.length?all.map(p=>p.name):[myName()]),w=p=>d[all.indexOf(p)]||d[0],q=m.find(p=>p.host)||m[0];return{left:{n:'You',wear:r?w(all.find(p=>p.id===r.me)):d[0]},right:q?{n:m.length>1?`${q.name} + ${m.length-1}`:q.name,wear:w(q),asleep:!!q.away}:null,hue:r?hueOf(r.code):0,moving:!!r&&S.on&&!waits(),beat:S.t,search:!!r&&!!q&&S.on&&waits(),knock:!!r?.waits,more:Math.max(0,m.length-1),rest:m.filter(x=>x!==q).slice(0,8).map(x=>({n:x.name,wear:w(x),asleep:!!x.away}))}}
