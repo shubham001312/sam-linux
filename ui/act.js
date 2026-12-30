@@ -199,7 +199,7 @@ const Desk1={at:0,n:0,on:false};let withIds=[],deskWas='';const num=l=>String(l)
 /** What the computer itself shows: media keys, the lock screen, the sound menu (src/desk.py). */
 function desk(){const x=cur(),o=x?{do:'now',id:x.id,title:x.t,by:x.by,album:x.al,art:pix(x.c,512),length:x.s,on:S.on&&!waits(),live:x.live,liked:liked(x.i),volume:S.vol,first:S.i===0,last:S.i>=S.q.length-1&&!S.radio}:{do:'now',id:''},k=JSON.stringify(o),n=performance.now(),go1=Desk1.at+(Desk1.on?(n-Desk1.n)/1000:0),same2=k===deskWas;if(same2&&(!x||x.live||Math.abs(go1-S.t)<1.5))return;Object.assign(Desk1,{at:S.t,n,on:o.on});deskWas=k;part2('desk',same2?{do:'at',at:S.t}:{...o,at:S.t});if(o.on&&Desk1.nth!==S.nth){Desk1.nth=S.nth;if(!Front&&on('songnote',true))part2('desk',{do:'song',id:x.id})}}
 /** Whether SAM is the window the person works in. The window says it; keys pressed elsewhere are never for SAM. */
-let Front=true;window.samFront=v=>{Front=v;if(v)away1(false)};window.samAway=v=>away1(v)
+let Front=true;window.samFront=v=>{Front=v;if(v){away1(false);window.opened8?.()}};window.samAway=v=>{away1(v);if(!v)window.opened8?.()}
 /** Sound parts that are missing on this computer (src/ready.py). Without the main ones SAM is silent and says so at once; for the rest there is a line in Settings. */
 let Lost=null
 const lostBox=(h,p,keys)=>dlg(`<h2>${h}</h2><p>${p}</p>${Lost?.line&&!Lost.busy?`<code class="cmd">${esc(Lost.line)}</code>`:''}<div class="foot">${keys}</div>`)

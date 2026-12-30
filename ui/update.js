@@ -24,8 +24,8 @@ function again8(){const at=+localStorage.sam2again||0;localStorage.removeItem('s
 window.samUpdate=e=>{const u=Up8;if(e.is==='gone')return A.quit();if(e.is==='here'){u.mine=e.version;fresh8(e.version);if(S.path==='settings')page(1);return}
  if(e.is==='none'){u.is='';toast(`You have the newest SAM Music`,null,'yes');return draw8()}
  if(e.is==='new'){const same=u.asked;u.new=e;u.is='new';u.asked=false;let l={};try{l=JSON.parse(localStorage.sam2later||'{}')}catch{}
-  // "Later" holds for three days for this version. Over the first minutes and a dialog nothing is put.
-  if(!e.must&&!same&&l.v===e.version&&Date.now()-l.at<2592e5)return draw8();
+  // "Later" holds for six hours for this version, then the next time SAM is opened it says so again. Over the first minutes and a dialog nothing is put.
+  if(!e.must&&!same&&l.v===e.version&&Date.now()-l.at<216e5)return draw8();
   if(u.noted!==e.version){u.noted=e.version;tellNow(e.must?'SAM needs an update':`SAM Music ${ver9(e.version)} is ready`,e.must?'This version is too old to go on.':e.note||'Open SAM to install it.','update')}
   const f=()=>W.open||$('.veil')||S.full||e.must&&(S.room||!S.net)?setTimeout(f,4000):(u.open=true,draw8());return f()}
  if(e.is==='bad'&&e.step==='look'){u.is=u.new?'new':'';toast('No answer from SAM’s site. Try again later.');return draw8()}
@@ -35,4 +35,6 @@ Object.assign(A,{look8(){const u=Up8;if(u.new&&u.is!=='look'){u.open=true;return
 get8(){const u=Up8;if(!S.net&&!u.line)return toast('No internet. Try again when you are online.');u.is='far';u.part=0;u.open=true;tell8({do:'get'});draw8()},stop8(){tell8({do:'stop'});Up8.is='new';draw8()},
 later8(){const u=Up8;u.open=false;if(u.is==='done')u.hold=true;if(u.is!=='done')u.is='new';try{localStorage.sam2later=JSON.stringify({v:u.new?.version,at:Date.now()})}catch{}draw8()},spare8(){const u=Up8;u.spared=true;u.open=false;u.is='new';draw8()},copy8(){say2win('copytext:'+Up8.line);toast('Copied')},anew8(){keepNow();share2(1);try{S.on&&cur()?localStorage.sam2again=Date.now():localStorage.removeItem('sam2again')}catch{}say2win('anew')}})
 for(const k of ['online','offline'])addEventListener(k,()=>setTimeout(()=>{const u=Up8;if(u.new?.must&&!u.spared&&!W.open&&!S.room&&!$('.veil')){u.open=S.net||u.open;draw8()}},50))
+/** The window is opened or comes to the front, perhaps after days beside the clock: SAM asks again (src/update.py: not more than every ten minutes), and what is known already is said again. */
+function opened8(){const u=Up8,n=Date.now();if(document.hidden||n-(u.seen1||0)<6e4)return;u.seen1=n;if(u.new&&u.is==='new'&&!u.open)samUpdate(u.new);tell8({do:'open'})}
 tell8({do:'hello'})
