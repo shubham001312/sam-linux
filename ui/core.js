@@ -33,8 +33,8 @@ const People={by:new Map(SINGERS.rows.map((r,k)=>[bare(r[0]),k])),
  beside(k,mine){const home=[...mine.map(m=>SINGERS.langs[m]).filter(Boolean),...Object.keys(SINGERS.langs).filter(m=>!mine.includes(m)).map(m=>SINGERS.langs[m])].flat();return [...new Set(home.filter(g=>g.slice(1).includes(k)).flatMap(g=>g.slice(1)))].filter(x=>x!==k)},
  tongue(k){return Object.keys(SINGERS.langs).find(m=>SINGERS.langs[m].some(g=>g.slice(1).includes(k)))}}
 // ---- what is kept on this computer. Songs are kept whole, so they stand there without internet too.
-const FIRST={user:null,tongues:[],singers:[],look:'light',tint:'purple',wave:'classic',panel:true,beside:true,tab:'next',liked:[],down:[],lists:[],kept:[],played:[],heard:{},days:{},vol:70,radio:true,sw:{},eq:[50,50,50,50,50],eqn:'Normal',q:[],i:0,up:false,recent:[],banned:[],zoom:1,told:''}
-const LISTS=['singers','liked','down','kept','played','q','banned'],S={...structuredClone(FIRST),t:0,on:false,room:null,sel:[],full:false,sleep:0,hist:[],fwd:[],path:'home',shuf:false,rep:0,calls:[],friends:[],link:'',net:navigator.onLine}
+const FIRST={user:null,tongues:[],singers:[],look:'light',tint:'purple',wave:'classic',panel:true,beside:true,tab:'next',liked:[],down:[],coming:[],held:[],heldv:{},lists:[],kept:[],played:[],heard:{},days:{},vol:70,radio:true,sw:{},eq:[50,50,50,50,50],eqn:'Normal',q:[],i:0,up:false,recent:[],banned:[],zoom:1,told:''}
+const LISTS=['singers','liked','down','coming','held','kept','played','q','banned'],S={...structuredClone(FIRST),t:0,on:false,room:null,sel:[],full:false,sleep:0,hist:[],fwd:[],path:'home',shuf:false,rep:0,calls:[],friends:[],link:'',net:true}
 function wake(d){for(const k in FIRST)if(k in d&&!LISTS.includes(k)&&!['lists','heard'].includes(k))S[k]=d[k];for(const k of LISTS)if(d[k])S[k]=nums(d[k]);if(d.lists)S.lists=d.lists.map(l=>({...l,s:nums(l.songs),songs:undefined}));if(d.heard)S.heard=Object.fromEntries(d.heard.map(h=>[add(h.x),[h.n,h.s,h.at]]).filter(h=>h[0]!=='-1'));S.i=Math.min(S.i||0,Math.max(0,S.q.length-1))}
 try{wake(JSON.parse(localStorage.sam2||'{}'))}catch{}
 const kept=()=>({...Object.fromEntries(Object.keys(FIRST).map(k=>[k,S[k]])),...Object.fromEntries(LISTS.map(k=>[k,(k==='q'?S.q.slice(0,200):S[k]).map(item)])),lists:S.lists.map(({s,...l})=>({...l,songs:s.map(item)})),heard:Object.entries(S.heard).map(([i,h])=>({x:item(i),n:h[0],s:h[1],at:h[2]}))})
@@ -57,12 +57,13 @@ window.samCatalogue=e=>{if(e?.is==='here'){Cat.state='on';(Cat.early||[]).forEac
 function turn(a){const o={...a};for(const k of['items','quick','lists','artists'])if(Array.isArray(a[k]))o[k]=nums(a[k]);if('top' in a)o.top=a.top?add(a.top):-1;if(a.picks)o.picks=a.picks.map(p=>({i:add(p.x),why:p.why||''})).filter(p=>p.i>=0);if(a.sections)o.sections=a.sections.map(s=>({...s,items:nums(s.items)})).filter(s=>s.items.length);return o}
 function got(key,what,fresh=18e5){Cat.used.add(key);let k=Cat.kept.get(key);if(!k)Cat.kept.set(key,k={a:null,at:0,busy:false,bad:false,miss:0});if(!k.busy&&(k.a?Date.now()-k.at>fresh:!k.bad||Date.now()-k.at>3e4))fetch2(key,k,what,fresh);return k}
 /** Nothing came: a page the person still looks at asks again by itself after 2, 5, 15, 30 and 60 seconds, so that a short hole in the internet needs no press. */
-function fetch2(key,k,what,fresh){k.busy=true;ask(what).then(a=>{k.busy=false;if(a){k.a=turn(a);k.at=Date.now();k.bad=false;k.miss=0;if(ATHOME.test(key))store2(key,a)}else if(k.a)k.at=Date.now()-fresh+9e4;else{k.bad=true;k.at=Date.now();k.miss=(k.miss||0)+1;const s=[0,2,5,15,30,60][k.miss];if(s)setTimeout(()=>{if(k.bad&&!k.busy&&S.net&&!document.hidden&&Cat.used.has(key))fetch2(key,k,what,fresh)},s*1e3)}if(Cat.used.has(key))redraw()})}
+function fetch2(key,k,what,fresh){k.busy=true;ask(what).then(a=>{k.busy=false;if(a){k.a=turn(a);k.at=Date.now();k.bad=false;k.miss=0;if(ATHOME.test(key))store2(key,a)}else if(k.a)k.at=Date.now()-fresh+9e4;else{k.bad=true;netCheck();k.at=Date.now();k.miss=(k.miss||0)+1;const s=[0,2,5,15,30,60][k.miss];if(s)setTimeout(()=>{if(k.bad&&!k.busy&&S.net&&!document.hidden&&Cat.used.has(key))fetch2(key,k,what,fresh)},s*1e3)}if(Cat.used.has(key))redraw()})}
 const again=key=>{const k=Cat.kept.get(key);if(k){k.bad=false;k.at=0;k.miss=0}redraw()}
 /** The home page of the last time stands at once, the new one comes behind it. */
 let old2={};try{old2=JSON.parse(localStorage.sam2home||'{}');for(const [key,v] of Object.entries(old2))Cat.kept.set(key,{a:turn(v.a),at:v.at,busy:false,bad:false})}catch{}
 const store2=(key,a)=>{old2[key]={a,at:Date.now()};const l=Object.keys(old2);if(l.length>14)delete old2[l[0]];try{localStorage.sam2home=JSON.stringify(old2)}catch{old2={}}}
-let rq=0;const redraw=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;if(S.user&&!W.open){page(1);if(showing('words')&&(paneOn()||S.full))part()}})}
+/** Drawn again because something came. Under the big player nobody sees the page: it is renewed when the player has gone, not while it comes in. */
+let rq=0,late9=false;const redraw=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;if(S.user&&!W.open){if(S.full)late9=true;else{late9=false;page(2)}if(showing('words')&&(paneOn()||S.full))part()}})}
 // ---- what the person really listens to
 function heardNow(d){const x=cur();if(!x)return;const k=today();S.days[k]=(S.days[k]||0)+d;S.run=(S.run||0)+d;if(!S.counted&&S.run>=Math.min(30,(x.s||60)/2)){S.counted=true;const h=S.heard[x.i]||[0,0,0];S.heard[x.i]=[h[0]+1,h[1]+Math.round(x.s||S.run),Date.now()];S.played=[x.i,...S.played.filter(i=>i!==x.i)].slice(0,300);const l=Object.keys(S.days);if(l.length>120)delete S.days[l.sort()[0]];keep()}}
 const topSongs=(since=0)=>Object.entries(S.heard).filter(h=>T[h[0]]&&h[1][2]>=since).sort((a,b)=>b[1][0]-a[1][0]||b[1][2]-a[1][2]).map(h=>+h[0]),timesOf=i=>S.heard[i]?.[0]||0
@@ -73,6 +74,8 @@ const singerAt=(i,k)=>{const x=T[i],n=artistsOf(x)[k];if(!n)return -1;if(!k&&x.b
 const lastWeek=()=>Array.from({length:7},(_,k)=>{const d=new Date(Date.now()-(6-k)*864e5);return{d,s:S.days[today(d)]||0}}),longTime=s=>{const m=Math.round(s/60);return m===1?'1 minute':m<120?m+' minutes':Math.round(m/60)+' hours'}
 /** Whether a song or singer may come. Somebody who sent a singer away doesn't get their songs either. */
 let Sent={};const fine=i=>{const l=S.banned;if(l.includes(i))return false;if(Sent.l!==l||Sent.n!==l.length)Sent={l,n:l.length,by:new Set(l.filter(b=>T[b]?.k==='artist').map(b=>bare(T[b].t)))};return !Sent.by.size||!isSong(i)||!artistsOf(T[i]).some(n=>Sent.by.has(bare(n)))}
+/** Who of the hidden songs and singers keeps these away. */
+const senders=l=>S.banned.filter(b=>l.includes(b)||T[b]?.k==='artist'&&l.some(i=>isSong(i)&&artistsOf(T[i]).some(n=>bare(n)===bare(T[b].t))))
 // ---- pictures
 /** A picture as big as it is shown. */
 const dens=Math.min(2,devicePixelRatio||1),z1=px=>Math.ceil(px*dens/16)*16,pix=(u,w=160,face)=>/(googleusercontent|ggpht)\.com/.test(u)?u.replace(/=[^=/]*$/,'')+`=w${w}-h${w}${face?'-p':''}-l90-rj`:Pics.other.get(u)||u

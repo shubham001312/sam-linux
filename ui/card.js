@@ -1,6 +1,9 @@
 // The pictures to share: one drawing for the preview and for the saved file, for a song and for the week.
 const CARD={d:'full',c:0,k:null},SONGCARDS=[['full','Cover'],['paper','Chalk'],['type','Big words']],WEEKCARDS=[['five','Five songs'],['count','Minutes'],['star','Singer']],pics={}
-const loadPic=u=>pics[u]??=new Promise(r=>{if(!u)return r(null);const i=new Image();if(/^https/.test(u)){i.crossOrigin='anonymous';i.referrerPolicy='no-referrer'}i.onload=()=>r(i);i.onerror=()=>{delete pics[u];r(null)};i.src=u})
+/** A picture for drawing with. Who opens it closes it: an open one takes its whole size in memory, one to three MB for a cover. */
+const openPic=u=>new Promise(r=>{if(!u)return r(null);const i=new Image();if(/^https/.test(u)){i.crossOrigin='anonymous';i.referrerPolicy='no-referrer'}i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u})
+/** For the card: the last few stay open while somebody chooses, the oldest goes. */
+const loadPic=u=>{const l=Object.keys(pics);if(!(u in pics)&&l.length>9)delete pics[l[0]];return pics[u]??=openPic(u).then(i=>{if(!i)delete pics[u];return i})}
 /** The week as the card tells it: only what was really heard. */
 const theWeek=()=>{const since=Date.now()-7*DAY,s=topSingers(since)[0],w=lastWeek();return{songs:topSongs(since).slice(0,5),days:w.map(d=>Math.round(d.s/60)),names:w.map(d=>'SMTWTFS'[d.d.getDay()]),min:Math.round(w.reduce((a,d)=>a+d.s,0)/60),singer:s?.n||'',plays:s?.times||0,face:s?singerOf(s.i):-1}}
 async function drawCard(c,what=CARD){const g=c.getContext('2d'),W=c.width=1080,H=c.height=1350,wk=what.k==='week',w=wk&&theWeek(),x=wk?T[w.songs[0]]:T[what.k],sky=SKIES[what.c%6],d=what.d;await document.fonts.load('800 60px Round')

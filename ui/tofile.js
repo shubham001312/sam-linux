@@ -1,0 +1,7 @@
+// "Save to device": an episode of a podcast as a file in Downloads/SAM. Only episodes: their publishers offer the file openly. A song stays inside SAM and plays there without internet.
+const Files9=new Map(),episode=i=>!!T[i]&&T[i].src==='air'&&!T[i].live&&/^https:/.test(T[i].id)
+let many9=0,good9=0
+const fileKey=i=>{const v=Files9.get(T[i].id);return v===undefined?['File','Save to device','tofile:'+i]:['Close',`Saving${v?` ${pct(v)}%`:'…'} Stop`,'nofile:'+i]}
+function toFiles(l){l=l.filter(i=>episode(i)&&!Files9.has(T[i].id));if(!l.length)return;if(!Files9.size)many9=good9=0;many9+=l.length;for(const i of l){Files9.set(T[i].id,0);say2win('tofile:'+JSON.stringify({id:T[i].id,t:T[i].t,by:T[i].by}))}toast(l.length>1?`Saving ${plural(l.length,'episode')} to Downloads, folder SAM`:'Saving to Downloads, folder SAM')}
+window.samFile=e=>{if(e.is==='part')return void(Files9.has(e.id)&&Files9.set(e.id,e.v));Files9.delete(e.id);if(e.is==='done'){good9++;if(!Files9.size)toast(good9>1?`${plural(good9,'episode')} saved in Downloads, folder SAM`:'Saved in Downloads, folder SAM',['Open folder',()=>say2win('openfiles')])}else if(e.why!=='off')toast({net:'The file didn’t come through. Try again in a moment.',full:'There is not enough room on the disk.',folder:'SAM can’t write into your Downloads folder.'}[e.why]||'The publisher doesn’t offer this file any more.')}
+const fileAct={tofile(i){toFiles([+i])},nofile(i){say2win('stopfile:'+T[+i].id);Files9.delete(T[+i].id);many9--;toast('Stopped')},selfile(){const l=S.sel;A.selno();toFiles(l)}}

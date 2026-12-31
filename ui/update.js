@@ -34,7 +34,7 @@ window.samUpdate=e=>{const u=Up8;if(e.is==='gone')return A.quit();if(e.is==='her
 Object.assign(A,{look8(){const u=Up8;if(u.new&&u.is!=='look'){u.open=true;return draw8()}if(!S.net)return toast('No internet. Try again when you are online.');u.asked=true;u.is='look';tell8({do:'look'});draw8()},
 get8(){const u=Up8;if(!S.net&&!u.line)return toast('No internet. Try again when you are online.');u.is='far';u.part=0;u.open=true;tell8({do:'get'});draw8()},stop8(){tell8({do:'stop'});Up8.is='new';draw8()},
 later8(){const u=Up8;u.open=false;if(u.is==='done')u.hold=true;if(u.is!=='done')u.is='new';try{localStorage.sam2later=JSON.stringify({v:u.new?.version,at:Date.now()})}catch{}draw8()},spare8(){const u=Up8;u.spared=true;u.open=false;u.is='new';draw8()},copy8(){say2win('copytext:'+Up8.line);toast('Copied')},anew8(){keepNow();share2(1);try{S.on&&cur()?localStorage.sam2again=Date.now():localStorage.removeItem('sam2again')}catch{}say2win('anew')}})
-for(const k of ['online','offline'])addEventListener(k,()=>setTimeout(()=>{const u=Up8;if(u.new?.must&&!u.spared&&!W.open&&!S.room&&!$('.veil')){u.open=S.net||u.open;draw8()}},50))
+for(const k of ['samup','samdown'])addEventListener(k,()=>setTimeout(()=>{const u=Up8;if(u.new?.must&&!u.spared&&!W.open&&!S.room&&!$('.veil')){u.open=S.net||u.open;draw8()}},50))
 /** The window is opened or comes to the front, perhaps after days beside the clock: SAM asks again (src/update.py: not more than every ten minutes), and what is known already is said again. */
 function opened8(){const u=Up8,n=Date.now();if(document.hidden||n-(u.seen1||0)<6e4)return;u.seen1=n;if(u.new&&u.is==='new'&&!u.open)samUpdate(u.new);tell8({do:'open'})}
 tell8({do:'hello'})

@@ -1,8 +1,9 @@
-"""What SAM opens outside itself: the link of a room in another app, and a few fixed pages. Nothing else."""
+"""What SAM opens outside itself: the link of a room or of SAM itself in another app, and a few fixed pages. Nothing else."""
 import re
 import urllib.parse
 
 TEXT = "Listen to music with me, at the same second: "
+APP = "I listen on SAM, a free music app: songs, live radio, podcasts and lyrics, and listening together with friends. "
 WAYS = {
     "wa": "https://wa.me/?text={both}",
     "ig": "https://www.instagram.com/direct/inbox/",
@@ -30,7 +31,9 @@ def address(what):
     way, _, link = what.partition(":")
     if way == "page":
         return PAGES.get(link)
-    if way not in WAYS or not re.fullmatch(r"https://sam\.imutechz\.in/s/j/[A-Za-z0-9_-]{1,40}(\?[\w=&%.-]*)?", link):
+    room = re.fullmatch(r"https://sam\.imutechz\.in/s/j/[A-Za-z0-9_-]{1,40}(\?[\w=&%.-]*)?", link)
+    if way not in WAYS or not room and not re.fullmatch(r"https://sam\.imutechz\.in/(s/f/SAM[0-9A-F]{8}(\?[\w=&%+.-]*)?)?", link):
         return None
+    words = TEXT if room else APP
     q = lambda t: urllib.parse.quote(t, safe="")
-    return WAYS[way].format(link=q(link), text=q(TEXT), both=q(TEXT + link))
+    return WAYS[way].format(link=q(link), text=q(words), both=q(words + link))

@@ -13,6 +13,7 @@ if RAW:
 sys.path.append(str(OWN))
 import outside
 import ready
+import tofile
 SIMPLE = ready.graphics()
 try:
     import gi
@@ -288,6 +289,13 @@ class Sam(Gtk.Application):
             self.boot(rest == "1")
         elif kind == "save":
             self.save(json.loads(rest))
+        elif kind == "tofile":
+            self.files().add(json.loads(rest))
+        elif kind == "stopfile":
+            self.files().stop(rest)
+        elif what == "openfiles":
+            self.files().place().mkdir(parents=True, exist_ok=True)
+            Gtk.show_uri_on_window(w, self.files().place().as_uri(), Gdk.CURRENT_TIME)
         elif kind == "copypic":
             self.copy(rest)
         elif kind == "copytext":
@@ -359,6 +367,13 @@ class Sam(Gtk.Application):
             file.write_text("[Desktop Entry]\nType=Application\nName=SAM\nExec=sam-music\n")
         else:
             file.unlink(missing_ok=True)
+
+    def files(self):
+        """"Save to device", see tofile.py. Its answers come from a thread of its own."""
+        if not getattr(self, "tofile", None):
+            down = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) or str(Path.home() / "Downloads")
+            self.tofile = tofile.ToFile(lambda e: GLib.idle_add(lambda: self.js(f"window.samFile&&samFile({json.dumps(e)})") and False), lambda: down)
+        return self.tofile
 
     def save(self, what):
         """A picture or a list from the page. The person chooses where."""
